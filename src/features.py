@@ -33,18 +33,40 @@ def build_preprocessor(
 
 
 def build_pipeline(cfg: dict, categorical: list[str], numeric: list[str]) -> Pipeline:
-    """Full sklearn pipeline: preprocessing + RandomForest classifier."""
-    from sklearn.ensemble import RandomForestClassifier
+    """Full sklearn pipeline: preprocessing + classifier.
 
+    model.type "random_forest" -> RandomForestClassifier (original).
+    model.type "xgboost" -> XGBClassifier (same NSL-KDD data/features).
+    """
     mcfg = cfg["model"]
-    clf = RandomForestClassifier(
-        n_estimators=mcfg.get("n_estimators", 150),
-        max_depth=mcfg.get("max_depth", 25),
-        min_samples_split=mcfg.get("min_samples_split", 2),
-        random_state=mcfg.get("random_state", 42),
-        n_jobs=mcfg.get("n_jobs", -1),
-        class_weight=mcfg.get("class_weight", "balanced_subsample"),
-    )
+    mtype = mcfg.get("type", "random_forest")
+    if mtype == "xgboost":
+        from xgboost import XGBClassifier
+
+        clf = XGBClassifier(
+            n_estimators=mcfg.get("n_estimators", 200),
+            max_depth=mcfg.get("max_depth", 6),
+            learning_rate=mcfg.get("learning_rate", 0.1),
+            subsample=mcfg.get("subsample", 0.8),
+            colsample_bytree=mcfg.get("colsample_bytree", 0.8),
+            reg_alpha=mcfg.get("reg_alpha", 0.1),
+            reg_lambda=mcfg.get("reg_lambda", 1.0),
+            tree_method=mcfg.get("tree_method", "hist"),
+            random_state=mcfg.get("random_state", 42),
+            eval_metric=mcfg.get("eval_metric", "logloss"),
+            n_jobs=mcfg.get("n_jobs", -1),
+        )
+    else:
+        from sklearn.ensemble import RandomForestClassifier
+
+        clf = RandomForestClassifier(
+            n_estimators=mcfg.get("n_estimators", 150),
+            max_depth=mcfg.get("max_depth", 25),
+            min_samples_split=mcfg.get("min_samples_split", 2),
+            random_state=mcfg.get("random_state", 42),
+            n_jobs=mcfg.get("n_jobs", -1),
+            class_weight=mcfg.get("class_weight", "balanced_subsample"),
+        )
     return Pipeline(
         steps=[
             ("preprocess", build_preprocessor(categorical, numeric)),
