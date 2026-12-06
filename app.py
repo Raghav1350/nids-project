@@ -2,6 +2,10 @@
 
 Run:
     streamlit run app.py
+
+The app scores the sample flows shipped with the repo
+(demo_flows.csv) automatically as soon as it opens -
+no upload needed.
 """
 
 from pathlib import Path
@@ -38,16 +42,12 @@ def get_ensemble(sup_path: str, ano_path: str,
     return EnsembleDetector(sup_path, ano_path, sup_threshold, None, rule)
 
 
-def _load_input():
-    uploaded = st.file_uploader("Upload flow records (CSV)", type=["csv"])
-    use_demo = st.button("Or try demo data (synthetic)")
-    if uploaded is not None:
-        return pd.read_csv(uploaded)
-    if use_demo:
-        from src.data_loader import generate_synthetic
-        return generate_synthetic(2000, seed=7).drop(
-            columns=["label", "difficulty"])
-    return None
+def _load_demo_data():
+    """Load the sample flows shipped with the repo, automatically."""
+    demo_path = Path(__file__).resolve().parent / "demo_flows.csv"
+    if not demo_path.exists():
+        return None
+    return pd.read_csv(demo_path)
 
 
 def _alert_table(alerts: pd.DataFrame, sort_col: str):
@@ -65,13 +65,16 @@ def main() -> None:
     cfg = load_config("config.yaml")
     ecfg = cfg.get("ensemble", {})
     st.title("🛡️ AI-Powered Network Intrusion Detection")
-    st.caption("Supervised RandomForest + IsolationForest anomaly ensemble "
+    st.caption("Supervised XGBoost + IsolationForest anomaly ensemble "
                "over NSL-KDD-style flow features")
+    st.caption("Scoring 1,000 sample network flows automatically - "
+               "no upload needed.")
 
     with st.sidebar:
         st.header("Settings")
         mode = st.radio("Detection mode",
                         ["Supervised", "Anomaly", "Ensemble"],
+                        index=2,
                         help="Supervised: known attack patterns (high precision). "
                              "Anomaly: flags whatever doesn't look like normal "
                              "traffic (catches novel/stealthy activity). "
@@ -80,7 +83,7 @@ def main() -> None:
 
     if mode == "Supervised":
         with st.sidebar:
-            model_path = st.text_input("Model file", "models/nids_rf.joblib")
+            model_path = st.text_input("Model file", "models/nids_xgb.joblib")
             threshold = st.slider("Alert threshold P(attack)", 0.0, 1.0,
                                   float(cfg["detection"]["alert_threshold"]), 0.05)
         detector = get_supervised(model_path, threshold)
@@ -88,9 +91,9 @@ def main() -> None:
             st.warning(f"Model not found at `{model_path}`. Train it first:\n"
                        "```\npython -m src.train\n```")
             return
-        df = _load_input()
+        df = _load_demo_data()
         if df is None:
-            st.info("Upload a CSV or generate demo data to begin.")
+            st.warning("Sample file `demo_flows.csv` was not found next to app.py.")
             return
         with st.spinner("Scoring flows..."):
             scored = detector.score(df)
@@ -117,9 +120,9 @@ def main() -> None:
             st.warning(f"Model not found at `{model_path}`. Train it first:\n"
                        "```\npython -m src.train_anomaly --config config_anomaly.yaml\n```")
             return
-        df = _load_input()
+        df = _load_demo_data()
         if df is None:
-            st.info("Upload a CSV or generate demo data to begin.")
+            st.warning("Sample file `demo_flows.csv` was not found next to app.py.")
             return
         with st.spinner("Scoring flows..."):
             scored = detector.score(df)
@@ -142,7 +145,7 @@ def main() -> None:
         with st.sidebar:
             sup_path = st.text_input("Supervised model",
                                      ecfg.get("supervised_model",
-                                              "models/nids_rf.joblib"))
+                                              "models/nids_xgb.joblib"))
             ano_path = st.text_input("Anomaly model",
                                      ecfg.get("anomaly_model",
                                               "models/nids_iforest.joblib"))
@@ -160,9 +163,9 @@ def main() -> None:
                        "```\npython -m src.train\n"
                        "python -m src.train_anomaly --config config_anomaly.yaml\n```")
             return
-        df = _load_input()
+        df = _load_demo_data()
         if df is None:
-            st.info("Upload a CSV or generate demo data to begin.")
+            st.warning("Sample file `demo_flows.csv` was not found next to app.py.")
             return
         with st.spinner("Scoring flows with both models..."):
             scored = detector.score(df)
