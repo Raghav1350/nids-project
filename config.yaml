@@ -23,17 +23,22 @@ features:
   binary_labels: true             # true -> {normal: 0, attack: 1}; false -> multiclass
 
 model:
-  type: "random_forest"
-  n_estimators: 150
-  max_depth: 25
-  min_samples_split: 2
+  type: "xgboost"
+  n_estimators: 200
+  max_depth: 6
+  learning_rate: 0.1
+  subsample: 0.8
+  colsample_bytree: 0.8
+  reg_alpha: 0.1
+  reg_lambda: 1.0
+  tree_method: "hist"
   random_state: 42
+  eval_metric: "logloss"
   n_jobs: -1
-  class_weight: "balanced_subsample"
 
 paths:
   model_dir: "models"
-  model_file: "models/nids_rf.joblib"
+  model_file: "models/nids_xgb.joblib"
   reports_dir: "reports"
 
 detection:
@@ -41,9 +46,9 @@ detection:
   batch_size: 10000
 
 ensemble:
-  # Ensemble = supervised RandomForest (known patterns) + IsolationForest
+  # Ensemble = supervised XGBoost (known patterns) + IsolationForest
   # anomaly detector (novel / stealthy activity) as a second opinion.
-  supervised_model: "models/nids_rf.joblib"
+  supervised_model: "models/nids_xgb.joblib"
   anomaly_model: "models/nids_iforest.joblib"
   supervised_threshold: 0.50    # P(attack) at/above this counts as a supervised hit
   anomaly_threshold: null       # null -> use the calibrated threshold saved in the anomaly bundle
